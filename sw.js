@@ -1,5 +1,5 @@
 /* Guarda os arquivos do programa para ele abrir sem internet. Com internet, usa sempre a versão mais nova. */
-const NOME='advanced-search-ep-1';
+const NOME='advanced-search-ep-2';
 const ARQ=['./','index.html','app.webmanifest','codigo/app.js','codigo/armazem.js','codigo/busca.js','codigo/estilo.css','codigo/icone.png','codigo/leitor-pdf.js','codigo/livro-md.js','codigo/pdf.min.js','codigo/pdf.worker.min.js'];
 addEventListener('install',e=>e.waitUntil(caches.open(NOME).then(c=>c.addAll(ARQ)).then(()=>skipWaiting())));
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(n=>n.startsWith('advanced-search-ep-')&&n!==NOME).map(n=>caches.delete(n)))).then(()=>clients.claim())));

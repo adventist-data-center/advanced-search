@@ -36,7 +36,7 @@ O botão Filtros reúne essas regras em campos, sem precisar decorar os sinais.
 
 Nele também se escolhe em quais livros buscar, a ordem dos resultados e a busca só nos títulos de capítulos.
 
-O mesmo trecho publicado em vários livros aparece uma vez só, com a lista dos outros livros. Dá para desligar isso nos filtros.
+O mesmo trecho publicado em vários livros aparece uma vez para cada livro. Para ver cada trecho uma vez só, com a lista dos outros livros, ligue Juntar trechos repetidos nos filtros.
 
 ## 5. Copiar e guardar
 

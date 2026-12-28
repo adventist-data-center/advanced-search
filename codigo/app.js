@@ -5,7 +5,8 @@ const num=n=>n.toLocaleString('pt-BR'), plural=(n,a,b)=>num(n)+' '+(n===1?a:b);
 const guardados=(k,v)=>{ try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)||'{}'); localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return {}; } };
 
 /* ---------- estado ---------- */
-const S=Object.assign({livro:'',ci:0,pi:-1,letra:17,pagina:true,noite:false,perto:0,onde:'texto',ordem:'perto',junta:true,fora:[]},guardados('asep'));
+const S=Object.assign({livro:'',ci:0,pi:-1,letra:17,pagina:true,noite:false,perto:0,onde:'texto',ordem:'perto',juntar:false,fora:[]},guardados('asep'));
+delete S.junta;                                            // nome antigo: vinha ligado sem a pessoa escolher
 const save=()=>guardados('asep',S);
 let LIB=[];                                                // {id, sha, md, chapters, itens}
 let B=null;                                                // livro aberto
@@ -103,10 +104,10 @@ async function fazBusca(rolar=true){
     for(const x of buscar(b,base)) r.push(x);
     if(performance.now()-t>60){ await respira(); if(meu!==pedido) return; t=performance.now(); }
   }
-  let todos=r; const cp=S.onde==='texto'&&S.junta?new Map():null;
+  let todos=r; const cp=S.onde==='texto'&&S.juntar?new Map():null;
   if(cp) todos=r.filter(x=>{ x.iguais=[]; const k=digital(x); if(!k) return true; const p=cp.get(k); if(p&&p.x.b!==x.x.b){ p.iguais.push(x); return false; } if(!p) cp.set(k,x); return true; });
   if(S.ordem==='perto') todos=todos.map((x,i)=>[x,i]).sort((a,c)=>a[0].peso-c[0].peso||a[1]-c[1]).map(x=>x[0]);
-  R={id:meu,q,b,todos,total:r.length,onde:S.onde,livro:'',vistos:[],sel:-1};
+  R={id:meu,q,b,todos,total:r.length,junto:!!cp,onde:S.onde,livro:'',vistos:[],sel:-1};
   pintaLivros(); pintaResultados(); if(rolar&&matchMedia('(min-width:861px)').matches) $('resultados').focus({preventScroll:true});
 }
 const POR_VEZ=100;
@@ -154,7 +155,7 @@ const DEVOCIONAIS=['A Fé Pela Qual Eu Vivo','A Maravilhosa Graça de Deus','Cri
 const GRUPOS=[['Série Conflito',id=>CONFLITO.includes(id)],['Testemunhos para a Igreja',id=>/^Testemunhos para a Igreja/.test(id)],['Mensagens Escolhidas',id=>/^Mensagens Escolhidas/.test(id)],['Conselhos',id=>/^Conselhos/.test(id)],['Devocionais',id=>DEVOCIONAIS.includes(semAcento(id))]];
 const caixas=()=>[...$('xLivros').querySelectorAll('input')];
 function contaFiltros(){ const n=!!S.perto+(S.onde!=='texto')+!!S.fora.length; $('nFiltros').hidden=!n; $('nFiltros').textContent=n; $('q').placeholder=S.fora.length?'Buscar em '+plural(escolhidos().length,'livro','livros'):'Buscar em todos os livros'; }
-function zeraFiltros(){ S.perto=0; S.onde='texto'; S.ordem='perto'; S.junta=true; S.fora=[]; save(); contaFiltros(); }
+function zeraFiltros(){ S.perto=0; S.onde='texto'; S.ordem='perto'; S.juntar=false; S.fora=[]; save(); contaFiltros(); }
 function pintaGrupos(){
   const g=$('grupos'), c=caixas(), nomes=c.map(x=>x.value); g.innerHTML='';
   const chip=(t,ids)=>{ const b=document.createElement('button'), on=c.every(x=>x.checked===ids.includes(x.value)); b.type='button'; b.className='chip'+(on?' on':''); b.setAttribute('aria-pressed',on); b.textContent=t; b.onclick=()=>{ c.forEach(x=>{ x.checked=ids.includes(x.value); }); pintaGrupos(); }; g.append(b); };
@@ -175,7 +176,7 @@ function separa(q){
 function abreFiltros(){
   const o=separa($('q').value); $('xTodas').value=o.todas.join(' '); $('xFrase').value=o.frase; $('xUma').value=o.uma.join(' '); $('xSem').value=o.sem.join(' '); $('xComeco').value=o.comeco.join(' '); $('xCita').value=o.cita;
   const p=o.perto||S.perto, sel=$('xPerto'); if(![...sel.options].some(x=>+x.value===p)) sel.add(new Option('Até '+plural(p,'palavra','palavras'),p)); sel.value=p;
-  $('xOnde').value=S.onde; $('xOrdem').value=S.ordem; $('xJunta').checked=S.junta;
+  $('xOnde').value=S.onde; $('xOrdem').value=S.ordem; $('xJunta').checked=S.juntar;
   $('xLivros').innerHTML=''; for(const b of LIB){ const l=document.createElement('label'); l.className='gl'; l.innerHTML='<input type="checkbox"><span></span>'; l.lastChild.textContent=b.id; const c=l.firstChild; c.value=b.id; c.checked=!S.fora.includes(b.id); c.onchange=pintaGrupos; $('xLivros').append(l); }
   pintaGrupos(); abreModal('filtros'); $('xTodas').focus();
 }
@@ -184,9 +185,9 @@ $('fForm').onsubmit=e=>{
   e.preventDefault(); const c=caixas(), v=id=>$(id).value.trim();
   if(!c.some(x=>x.checked)){ aviso('Escolha pelo menos um livro'); return; }
   $('q').value=[v('xTodas'),v('xFrase')&&'"'+v('xFrase').replace(/"/g,'')+'"',partes(v('xUma')).filter(w=>!/^(OU|OR|\|)$/.test(w)).join(' OU '),...partes(v('xComeco')).map(w=>w.replace(/\*+$/,'')+'*'),v('xCita'),...partes(v('xSem')).map(w=>'-'+w.replace(/^-/,''))].filter(Boolean).join(' ');
-  S.perto=+$('xPerto').value; S.onde=$('xOnde').value; S.ordem=$('xOrdem').value; S.junta=$('xJunta').checked; S.fora=c.filter(x=>!x.checked).map(x=>x.value); save(); contaFiltros(); fechaModais(); fazBusca();
+  S.perto=+$('xPerto').value; S.onde=$('xOnde').value; S.ordem=$('xOrdem').value; S.juntar=$('xJunta').checked; S.fora=c.filter(x=>!x.checked).map(x=>x.value); save(); contaFiltros(); fechaModais(); fazBusca();
 };
-$('bZera').onclick=()=>{ ['xTodas','xFrase','xUma','xSem','xComeco','xCita'].forEach(id=>{ $(id).value=''; }); $('xPerto').value='0'; $('xOnde').value='texto'; $('xOrdem').value='perto'; $('xJunta').checked=true; caixas().forEach(x=>{ x.checked=true; }); pintaGrupos(); };
+$('bZera').onclick=()=>{ ['xTodas','xFrase','xUma','xSem','xComeco','xCita'].forEach(id=>{ $(id).value=''; }); $('xPerto').value='0'; $('xOnde').value='texto'; $('xOrdem').value='perto'; $('xJunta').checked=false; caixas().forEach(x=>{ x.checked=true; }); pintaGrupos(); };
 
 /* ---------- copiar e planilha ---------- */
 $('bCopiar').onclick=async()=>{
@@ -196,8 +197,8 @@ $('bCopiar').onclick=async()=>{
 };
 $('bExportar').onclick=()=>{
   const cel=v=>{ v=String(v??''); if(/^[=+\-@\t]/.test(v)) v="'"+v; return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
-  const l=[['Livro','Capítulo','Página','Parágrafo','Texto','Também em']];
-  for(const r of R.vistos){ const c=livroDe(r.x.b).chapters[r.x.ci], p=r.x.pi>=0?c.paras[r.x.pi]:null; l.push([r.x.b,rotulo(c),p?p.p:'',p?r.x.pi+1:'',p?p.t:'',(r.iguais||[]).map(x=>referencia(x.x.b,x.x.ci,x.x.pi)).join(' | ')]); }
+  const l=[['Livro','Capítulo','Página','Parágrafo','Texto',...(R.junto?['Também em']:[])]];
+  for(const r of R.vistos){ const c=livroDe(r.x.b).chapters[r.x.ci], p=r.x.pi>=0?c.paras[r.x.pi]:null; l.push([r.x.b,rotulo(c),p?p.p:'',p?r.x.pi+1:'',p?p.t:'',...(R.junto?[r.iguais.map(x=>referencia(x.x.b,x.x.ci,x.x.pi)).join(' | ')]:[])]); }
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+l.map(x=>x.map(cel).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})); a.download='Busca - '+(R.q.replace(/[<>:"\/\\|?*\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'resultados')+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 };
 
