@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Advanced Search EP</title>
+<meta name="description" content="Busca avançada nos livros do Espírito de Profecia: palavras, frase exata, proximidade e referência bíblica, com o trecho aberto no livro.">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" type="image/png" href="codigo/icone.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="codigo/estilo.css">
+<script>try{ if(JSON.parse(localStorage.getItem('asep')||'{}').noite) document.documentElement.dataset.tema='noite'; }catch(e){}</script>
+</head>
+<body>
+<svg hidden><defs>
+  <symbol id="i-config" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol>
+  <symbol id="i-ant" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-prox" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-filtro" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 11v5M13.8 11v5"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
+  <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></symbol>
+</defs></svg>
+
+<div id="app" data-vista="lista">
+  <header id="toolbar">
+    <button class="tb" id="bConfig"><svg><use href="#i-config"/></svg><span>Config</span></button>
+    <form id="busca" role="search">
+      <svg><use href="#i-busca"/></svg>
+      <input id="q" type="text" placeholder="Buscar em todos os livros" aria-label="Buscar" autocomplete="off" spellcheck="false" enterkeyhint="search">
+      <button type="button" class="ico" id="bLimpa" title="Limpar" aria-label="Limpar" hidden><svg><use href="#i-x"/></svg></button>
+      <button type="button" class="tb" id="bFiltros" aria-expanded="false"><svg><use href="#i-filtro"/></svg><span>Filtros</span><b id="nFiltros" hidden></b></button>
+      <button type="submit" class="tb" id="bBuscar">Buscar</button>
+    </form>
+    <div class="grupo">
+      <button class="tb" id="bPrev"><svg><use href="#i-ant"/></svg><span>Anterior</span></button>
+      <button class="tb" id="bNext"><span>Próximo</span><svg><use href="#i-prox"/></svg></button>
+    </div>
+    <span id="marca">Espírito de Profecia</span>
+  </header>
+
+  <main id="work">
+    <section class="panel" id="pLivros">
+      <h3>Livros</h3>
+      <div class="find"><input id="fLivro" placeholder="Localizar livro" aria-label="Localizar livro" autocomplete="off"></div>
+      <div class="scroll" id="livros"></div>
+    </section>
+    <section class="panel" id="pLista">
+      <div class="abas" role="tablist"><button role="tab" id="aRes">Resultados</button><button role="tab" id="aCap">Capítulos</button></div>
+      <div class="barra" id="resBarra" hidden><span id="resInfo" role="status"></span><button class="mini" id="bExportar"><svg><use href="#i-baixar"/></svg>Planilha</button></div>
+      <div class="find" id="capFind"><input id="fCap" placeholder="Localizar capítulo" aria-label="Localizar capítulo" autocomplete="off"></div>
+      <div class="scroll" id="resultados" tabindex="-1"></div>
+      <div class="scroll" id="capitulos"></div>
+    </section>
+    <section class="panel" id="pTexto">
+      <h3><span id="onde"></span><button class="mini" id="bCopiar" hidden><svg><use href="#i-copiar"/></svg><span>Copiar trecho</span></button></h3>
+      <div class="scroll" id="texto"></div>
+    </section>
+  </main>
+  <nav id="vistas"><button data-v="livros">Livros</button><button data-v="lista">Resultados</button><button data-v="texto">Texto</button></nav>
+</div>
+
+<div class="fundo-modal" id="filtros"><form class="box" id="fForm" role="dialog" aria-label="Filtros">
+  <h4>Filtros <button type="button" class="ico" data-fecha title="Fechar" aria-label="Fechar"><svg><use href="#i-x"/></svg></button></h4>
+  <div class="rola">
+  <section>
+    <label class="linha">Todas as palavras <input id="xTodas" placeholder="graça perdão" autocomplete="off"></label>
+    <label class="linha">Frase exata <input id="xFrase" placeholder="justificação pela fé" autocomplete="off"></label>
+    <label class="linha">Qualquer uma <input id="xUma" placeholder="fé confiança" autocomplete="off"></label>
+    <label class="linha">Sem as palavras <input id="xSem" placeholder="trevas" autocomplete="off"></label>
+    <label class="linha">Começo da palavra <input id="xComeco" placeholder="perdo: perdoar, perdoou" autocomplete="off"></label>
+    <label class="linha">Referência bíblica <input id="xCita" placeholder="João 3:16" autocomplete="off"></label>
+  </section>
+  <section>
+    <label class="linha">Distância entre as palavras <select id="xPerto"><option value="0">No mesmo parágrafo</option><option value="5">Até 5 palavras</option><option value="10">Até 10 palavras</option><option value="20">Até 20 palavras</option><option value="40">Até 40 palavras</option></select></label>
+    <label class="linha">Buscar em <select id="xOnde"><option value="texto">Texto dos livros</option><option value="titulos">Títulos de capítulos</option></select></label>
+    <label class="linha">Ordem <select id="xOrdem"><option value="perto">Palavras mais próximas primeiro</option><option value="livro">Ordem dos livros</option></select></label>
+    <label class="linha">Juntar trechos repetidos <input type="checkbox" class="chave" id="xJunta"></label>
+  </section>
+  <section><b>Livros</b>
+    <div id="grupos"></div>
+    <div id="xLivros"></div>
+  </section>
+  </div>
+  <footer><button type="button" class="mini" id="bZera">Limpar</button><button type="submit" class="mini cheio">Buscar</button></footer>
+</form></div>
+
+<div class="fundo-modal" id="cfg"><div class="box" role="dialog" aria-label="Configurações">
+  <h4>Configurações <button class="ico" data-fecha title="Fechar" aria-label="Fechar"><svg><use href="#i-x"/></svg></button></h4>
+  <section><b>Texto</b>
+    <label class="linha">Tamanho da letra <input type="range" id="letra" min="14" max="26" step="1"></label>
+    <label class="linha">Mostrar página na referência <input type="checkbox" class="chave" id="pagina"></label>
+  </section>
+  <section><b>Livros</b><button class="mini" id="bGer">Gerenciar livros</button></section>
+  <section><b>Aparência</b>
+    <label class="linha">Modo noturno <input type="checkbox" class="chave" id="noite"></label>
+    <p id="versao">Versão 1.0 - Gabriel Willye</p>
+  </section>
+</div></div>
+
+<div class="fundo-modal" id="ger"><div class="box" role="dialog" aria-label="Gerenciar livros">
+  <h4>Gerenciar livros <button class="ico" data-fecha title="Fechar" aria-label="Fechar"><svg><use href="#i-x"/></svg></button></h4>
+  <div class="top"><input id="gerBusca" placeholder="Localizar livro" aria-label="Localizar livro" autocomplete="off">
+    <button class="mini cheio" id="bAdd"><svg><use href="#i-mais"/></svg>Adicionar livros</button></div>
+  <button class="mini" id="bTrazer" hidden></button>
+  <input type="file" id="fileIn" accept="application/pdf,.pdf,.md,text/markdown" multiple hidden>
+  <div class="scroll" id="gerLista"></div>
+  <footer><span><span id="gerInfo"></span> · <a href="https://m.egwwritings.org/pt/folders/245" target="_blank" rel="noopener">Livros de Ellen G. White</a></span><button class="mini perigo" id="bRem" disabled><svg><use href="#i-lixo"/></svg>Remover</button></footer>
+</div></div>
+
+<div id="overlay"><div><b id="ovMsg"></b><progress id="ovBar" max="1" value="0"></progress></div></div>
+<div id="aviso" role="status"></div>
+
+<script src="codigo/pdf.min.js"></script>
+<script src="codigo/leitor-pdf.js"></script>
+<script src="codigo/livro-md.js"></script>
+<script src="codigo/busca.js"></script>
+<script src="codigo/armazem.js"></script>
+<script src="codigo/app.js"></script>
+</body>
+</html>
