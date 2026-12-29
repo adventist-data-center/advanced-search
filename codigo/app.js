@@ -5,12 +5,16 @@ const num=n=>n.toLocaleString('pt-BR'), plural=(n,a,b)=>num(n)+' '+(n===1?a:b);
 const guardados=(k,v)=>{ try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)||'{}'); localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return {}; } };
 
 /* ---------- estado ---------- */
-const S=Object.assign({livro:'',ci:0,pi:-1,letra:17,pagina:true,noite:false,perto:0,onde:'texto',ordem:'perto',juntar:false,fora:[]},guardados('asep'));
+const S=Object.assign({livro:'',ci:0,pi:-1,letra:17,pagina:true,noite:false,perto:0,onde:'texto',ordem:'perto',juntar:false,fora:[],escopo:'livros',fechadas:['cartas','review']},guardados('asep'));
 delete S.junta;                                            // nome antigo: vinha ligado sem a pessoa escolher
 const save=()=>guardados('asep',S);
 let LIB=[];                                                // {id, sha, md, chapters, itens}
 let B=null;                                                // livro aberto
 let R=null;                                                // {b, todos, vistos:[resultado], livro:'', sel:-1} da busca atual
+/* seções da biblioteca: o nome do arquivo diz em qual gaveta ele entra; o que não for das outras é livro */
+const SECOES=[['livros','Livros'],['cartas','Cartas e manuscritos',/^(Cartas e Manuscritos|Letters and Manuscripts|The Ellen G\. White Letters|Manuscript Releases?\b|The Remnant Church; Its)/i],['review','Review and Herald',/Review and Herald/i]];
+const secaoDe=id=>(SECOES.find(s=>s[2]&&s[2].test(id))||SECOES[0])[0];
+const secoesCom=()=>SECOES.filter(s=>LIB.some(b=>secaoDe(b.id)===s[0]));
 const livroDe=id=>LIB.find(b=>b.id===id);
 const rotulo=c=>(c.n?(c.seq?c.n+'. ':'Cap. '+c.n+' - '):'')+c.title;
 const referencia=(id,ci,pi)=>{ const c=livroDe(id).chapters[ci], p=c.paras[pi]; return id+', '+(c.n?'cap. '+c.n:c.title)+(p&&S.pagina&&p.p?', p. '+p.p:p?', § '+(pi+1):''); };
@@ -49,9 +53,18 @@ function pintaLivros(){
   const g=$('livros'), q=semAcento($('fLivro').value.trim()), conta=new Map(); g.innerHTML='';
   if(R) for(const r of R.todos) conta.set(r.x.b,(conta.get(r.x.b)||0)+1);
   const linha=(id,nome,n,on)=>{ const d=document.createElement('button'); d.className='livro'+(on?' on':'')+(R&&!n?' zero':''); d.innerHTML=`<span>${esc(nome)}</span>${R?`<i>${n?num(n):''}</i>`:''}`; d.onclick=()=>escolheLivro(id); g.append(d); };
-  if(R&&!q) linha('','Todos os livros',R.todos.length,aba==='res'&&!R.livro);
+  if(R&&!q) linha('',secoesCom().length>1?'Todos os resultados':'Todos os livros',R.todos.length,aba==='res'&&!R.livro);
   const l=LIB.filter(b=>!q||semAcento(b.id).includes(q)); if(R) l.sort((a,b)=>!!conta.get(b.id)-!!conta.get(a.id));
-  for(const b of l) linha(b.id,b.id,conta.get(b.id)||0,R&&aba==='res'?R.livro===b.id:B===b);
+  const gavetas=secoesCom().length>1;
+  for(const [s,nome] of SECOES){
+    const d=l.filter(b=>secaoDe(b.id)===s); if(!d.length) continue; const aberta=!gavetas||!!q||!S.fechadas.includes(s);
+    if(gavetas){
+      const n=R?d.reduce((a,b)=>a+(conta.get(b.id)||0),0):d.length, c=document.createElement('button'); c.className='gaveta'; c.dataset.s=s; c.setAttribute('aria-expanded',aberta);
+      c.innerHTML=`<svg><use href="#i-prox"/></svg><span>${nome}</span><i>${n?num(n):''}</i>`;
+      c.onclick=()=>{ S.fechadas=S.fechadas.includes(s)?S.fechadas.filter(x=>x!==s):[...S.fechadas,s]; save(); pintaLivros(); g.querySelector(`.gaveta[data-s="${s}"]`)?.focus(); }; g.append(c);
+    }
+    if(aberta) for(const b of d) linha(b.id,b.id,conta.get(b.id)||0,R&&aba==='res'?R.livro===b.id:B===b);
+  }
   if(!l.length) g.insertAdjacentHTML('beforeend','<p class="vazio">Nenhum livro encontrado</p>');
 }
 /* com busca feita, o livro filtra os resultados; sem busca, abre o livro */
@@ -90,7 +103,13 @@ function marca(pi,rola){
 
 /* ---------- busca ---------- */
 let pedido=0;
-const escolhidos=()=>S.fora.length?LIB.filter(b=>!S.fora.includes(b.id)):LIB;
+const escopo=()=>secoesCom().some(s=>s[0]===S.escopo)&&secoesCom().length>1?S.escopo:'tudo';
+const escolhidos=()=>{ const e=escopo(); return LIB.filter(b=>!S.fora.includes(b.id)&&(e==='tudo'||secaoDe(b.id)===e)); };
+/* "Buscar em" na barra: aparece quando há mais de uma seção */
+function pintaEscopo(){
+  const c=secoesCom(), s=$('escopo'); s.hidden=c.length<2; s.innerHTML=''; if(c.length<2) return;
+  for(const [v,n] of c) s.add(new Option('Só '+(v==='review'?n:n.toLowerCase()),v)); s.add(new Option('Tudo','tudo')); s.value=S.escopo==='tudo'?'tudo':escopo();
+}
 async function fazBusca(rolar=true){
   const q=$('q').value.trim(), b=lerBusca(q), meu=++pedido; $('bLimpa').hidden=!$('q').value;
   try{ history.replaceState(null,'',q?'#busca='+enc(q):location.pathname+location.search); }catch(e){}
@@ -114,9 +133,9 @@ const POR_VEZ=100;
 function pintaResultados(){
   const g=$('resultados'); g.innerHTML=''; g.scrollTop=0; R.vistos=R.livro?R.todos.filter(r=>r.x.b===R.livro):R.todos; R.sel=-1;
   const n=R.vistos.length, nl=new Set(R.vistos.map(r=>r.x.b)).size, rep=R.livro?0:R.total-R.todos.length;
-  $('resInfo').innerHTML=n?`<b>${plural(n,'resultado','resultados')}</b>${R.livro?'':' em '+plural(nl,'livro','livros')}${rep?' · '+plural(rep,'repetido junto','repetidos juntos'):''}`:'<b>Nenhum resultado</b>'; $('bExportar').hidden=!n;
+  $('resInfo').innerHTML=n?`<b>${plural(n,'resultado','resultados')}</b>${R.livro?'':' em '+(secoesCom().length>1?plural(nl,'título','títulos'):plural(nl,'livro','livros'))}${rep?' · '+plural(rep,'repetido junto','repetidos juntos'):''}`:'<b>Nenhum resultado</b>'; $('bExportar').hidden=!n;
   $('resBarra').hidden=false;
-  if(!n){ const d=[]; if(R.livro) d.push(['Ver em todos os livros',()=>{ R.livro=''; pintaLivros(); pintaResultados(); }]); if(S.fora.length||S.perto||S.onde!=='texto') d.push(['Tirar os filtros',()=>{ zeraFiltros(); fazBusca(); }]); for(const [t,f] of d){ const b=document.createElement('button'); b.className='mais'; b.textContent=t; b.onclick=f; g.append(b); } return; }
+  if(!n){ const d=[]; if(R.livro) d.push(['Ver em todos os livros',()=>{ R.livro=''; pintaLivros(); pintaResultados(); }]); if(escopo()!=='tudo') d.push(['Buscar também em '+secoesCom().filter(s=>s[0]!==escopo()).map(s=>s[1]).join(' e '),()=>{ S.escopo='tudo'; save(); contaFiltros(); fazBusca(); }]); if(S.fora.length||S.perto||S.onde!=='texto') d.push(['Tirar os filtros',()=>{ zeraFiltros(); fazBusca(); }]); for(const [t,f] of d){ const b=document.createElement('button'); b.className='mais'; b.textContent=t; b.onclick=f; g.append(b); } return; }
   maisResultados();
 }
 function maisResultados(){
@@ -154,7 +173,7 @@ const CONFLITO=['Patriarcas e Profetas','Profetas e Reis','O Desejado de Todas a
 const DEVOCIONAIS=['A Fé Pela Qual Eu Vivo','A Maravilhosa Graça de Deus','Cristo Triunfante','E Recebereis Poder','Este Dia com Deus','Exaltai-o','Filhos e Filhas de Deus','Jesus, Meu Modelo','Maranata - O Senhor Vem!','Minha Consagração Hoje','Nos Lugares Celestiais','Nossa Alta Vocação','O Cuidado de Deus','Olhando Para O Alto','Para Conhecê-lo','Refletindo a Cristo'].map(semAcento);
 const GRUPOS=[['Série Conflito',id=>CONFLITO.includes(id)],['Testemunhos para a Igreja',id=>/^Testemunhos para a Igreja/.test(id)],['Mensagens Escolhidas',id=>/^Mensagens Escolhidas/.test(id)],['Conselhos',id=>/^Conselhos/.test(id)],['Devocionais',id=>DEVOCIONAIS.includes(semAcento(id))]];
 const caixas=()=>[...$('xLivros').querySelectorAll('input')];
-function contaFiltros(){ const n=!!S.perto+(S.onde!=='texto')+!!S.fora.length; $('nFiltros').hidden=!n; $('nFiltros').textContent=n; $('q').placeholder=S.fora.length?'Buscar em '+plural(escolhidos().length,'livro','livros'):'Buscar em todos os livros'; }
+function contaFiltros(){ const n=!!S.perto+(S.onde!=='texto')+!!S.fora.length; $('nFiltros').hidden=!n; $('nFiltros').textContent=n; pintaEscopo(); const v=secoesCom().length>1; $('q').placeholder=S.fora.length?'Buscar em '+plural(escolhidos().length,v?'título':'livro',v?'títulos':'livros'):v?'Buscar':'Buscar em todos os livros'; }
 function zeraFiltros(){ S.perto=0; S.onde='texto'; S.ordem='perto'; S.juntar=false; S.fora=[]; save(); contaFiltros(); }
 function pintaGrupos(){
   const g=$('grupos'), c=caixas(), nomes=c.map(x=>x.value); g.innerHTML='';
@@ -290,6 +309,7 @@ async function livrosDoSite(){
 /* ---------- comandos ---------- */
 $('busca').onsubmit=e=>{ e.preventDefault(); if(LIB.length) fazBusca(); };
 $('q').oninput=()=>{ $('bLimpa').hidden=!$('q').value; };
+$('escopo').onchange=e=>{ S.escopo=e.target.value; save(); contaFiltros(); if($('q').value.trim()) fazBusca(); };
 $('bLimpa').onclick=()=>{ $('q').value=''; fazBusca(); $('q').focus(); };
 $('bPrev').onclick=()=>anda(-1); $('bNext').onclick=()=>anda(1);
 $('aRes').onclick=()=>{ if(R) mostraAba('res'); else $('q').focus(); }; $('aCap').onclick=()=>{ mostraAba('cap'); pintaCapitulos(); $('capitulos').querySelector('.on')?.scrollIntoView({block:'nearest'}); };

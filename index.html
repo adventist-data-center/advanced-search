@@ -31,6 +31,7 @@
       <svg><use href="#i-busca"/></svg>
       <input id="q" type="text" placeholder="Buscar em todos os livros" aria-label="Buscar" autocomplete="off" spellcheck="false" enterkeyhint="search">
       <button type="button" class="ico" id="bLimpa" title="Limpar" aria-label="Limpar" hidden><svg><use href="#i-x"/></svg></button>
+      <select id="escopo" aria-label="Onde buscar" hidden></select>
       <button type="button" class="tb" id="bFiltros" aria-expanded="false"><svg><use href="#i-filtro"/></svg><span>Filtros</span><b id="nFiltros" hidden></b></button>
       <button type="submit" class="tb" id="bBuscar">Buscar</button>
     </form>
@@ -43,8 +44,8 @@
 
   <main id="work">
     <section class="panel" id="pLivros">
-      <h3>Livros</h3>
-      <div class="find"><input id="fLivro" placeholder="Localizar livro" aria-label="Localizar livro" autocomplete="off"></div>
+      <h3>Biblioteca</h3>
+      <div class="find"><input id="fLivro" placeholder="Localizar título" aria-label="Localizar título" autocomplete="off"></div>
       <div class="scroll" id="livros"></div>
     </section>
     <section class="panel" id="pLista">
@@ -59,7 +60,7 @@
       <div class="scroll" id="texto"></div>
     </section>
   </main>
-  <nav id="vistas"><button data-v="livros">Livros</button><button data-v="lista">Resultados</button><button data-v="texto">Texto</button></nav>
+  <nav id="vistas"><button data-v="livros">Biblioteca</button><button data-v="lista">Resultados</button><button data-v="texto">Texto</button></nav>
 </div>
 
 <div class="fundo-modal" id="filtros"><form class="box" id="fForm" role="dialog" aria-label="Filtros">
@@ -96,7 +97,7 @@
   <section><b>Livros</b><button class="mini" id="bGer">Gerenciar livros</button></section>
   <section><b>Aparência</b>
     <label class="linha">Modo noturno <input type="checkbox" class="chave" id="noite"></label>
-    <p id="versao">Versão 1.0 - Gabriel Willye</p>
+    <p id="versao">Versão 1.1 - Gabriel Willye</p>
   </section>
 </div></div>
 
